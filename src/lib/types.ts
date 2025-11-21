@@ -12,7 +12,7 @@ export type Issue = {
 export type Report = {
   id: string;
   url: string;
-  scanDate: string | Timestamp;
+  scanDate: Timestamp; // Changed from string | Timestamp to just Timestamp
   score: number;
   summary?: string;
   issues: Issue[];

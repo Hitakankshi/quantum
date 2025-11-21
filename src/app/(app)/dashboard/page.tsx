@@ -23,7 +23,7 @@ import { format } from 'date-fns';
 import { URLForm } from './_components/url-form';
 import { Progress } from '@/components/ui/progress';
 import { useUser, useFirestore, useCollection, useMemoFirebase } from '@/firebase';
-import { collection, query, orderBy } from 'firebase/firestore';
+import { collection, query, orderBy, Timestamp } from 'firebase/firestore';
 import type { Report } from '@/lib/types';
 import { Skeleton } from '@/components/ui/skeleton';
 
@@ -32,7 +32,7 @@ export default function DashboardPage() {
   const firestore = useFirestore();
 
   const reportsQuery = useMemoFirebase(() => {
-    if (!user) return null;
+    if (!user || !firestore) return null;
     return query(
       collection(firestore, `users/${user.uid}/websiteReports`),
       orderBy('scanDate', 'desc')
@@ -64,6 +64,11 @@ export default function DashboardPage() {
     if (score < 80) return 'text-yellow-500';
     return 'text-primary';
   };
+  
+  function getFormattedDate(scanDate: Timestamp) {
+    if (!scanDate) return 'N/A';
+    return format(scanDate.toDate(), 'PPP');
+  }
 
   const isLoading = isUserLoading || areReportsLoading;
 
@@ -119,7 +124,7 @@ export default function DashboardPage() {
                   {new URL(reports[0].url).hostname}
                 </div>
                 <p className="text-xs text-muted-foreground">
-                  on {format(new Date(reports[0].scanDate), 'MMM d, yyyy')}
+                  on {format(reports[0].scanDate.toDate(), 'MMM d, yyyy')}
                 </p>
               </>
             ) : (
@@ -161,7 +166,7 @@ export default function DashboardPage() {
                       {new URL(report.url).hostname}
                     </TableCell>
                     <TableCell>
-                      {format(new Date(report.scanDate), 'PPP')}
+                      {getFormattedDate(report.scanDate)}
                     </TableCell>
                     <TableCell className="text-center">
                       <div className="flex items-center justify-center gap-2">

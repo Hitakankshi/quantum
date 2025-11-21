@@ -14,8 +14,9 @@ import { Search } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { useForm } from 'react-hook-form';
-import { createReport } from '../actions';
-import { useUser } from '@/firebase';
+import { useUser, useFirestore } from '@/firebase';
+import { addDoc, collection, serverTimestamp } from 'firebase/firestore';
+import { scanWebsite } from '@/ai/flows/scan-website';
 
 export function URLForm() {
   const [isScanning, setIsScanning] = useState(false);
@@ -27,9 +28,10 @@ export function URLForm() {
     formState: { errors },
   } = useForm<{ url: string }>();
   const { user } = useUser();
+  const firestore = useFirestore();
 
   const onSubmit = async (data: { url: string }) => {
-    if (!user) {
+    if (!user || !firestore) {
       toast({
         variant: 'destructive',
         title: 'Authentication Error',
@@ -44,22 +46,39 @@ export function URLForm() {
       description: `Scanning ${data.url}... This may take a moment.`,
     });
 
-    const result = await createReport(user.uid, data.url);
+    try {
+      const scanResult = await scanWebsite({ url: data.url });
 
-    setIsScanning(false);
+      const reportData = {
+        userId: user.uid,
+        url: data.url,
+        scanDate: serverTimestamp(),
+        score: scanResult.score,
+        summary: scanResult.reportSummary,
+        issues: scanResult.issues,
+      };
 
-    if (result.error) {
-      toast({
-        variant: 'destructive',
-        title: 'Scan Failed',
-        description: result.error,
-      });
-    } else if (result.reportId) {
+      const reportsCollection = collection(
+        firestore,
+        `users/${user.uid}/websiteReports`
+      );
+      const reportRef = await addDoc(reportsCollection, reportData);
+
       toast({
         title: 'Scan Complete!',
         description: 'Redirecting to your new report.',
       });
-      router.push(`/report/${result.reportId}`);
+      router.push(`/report/${reportRef.id}`);
+    } catch (error: any) {
+      console.error('Error creating report:', error);
+      toast({
+        variant: 'destructive',
+        title: 'Scan Failed',
+        description:
+          error.message || 'Failed to generate a report. Please try again.',
+      });
+    } finally {
+      setIsScanning(false);
     }
   };
 
