@@ -141,9 +141,9 @@ export default function SignupPage() {
                   </FormItem>
                 )}
               />
-              <Button type="submit" className="w-full">
+              <Button type="submit" className="w-full" disabled={form.formState.isSubmitting}>
                 <UserPlus className="mr-2 h-4 w-4" />
-                Sign Up
+                {form.formState.isSubmitting ? 'Signing Up...' : 'Sign Up'}
               </Button>
             </form>
           </Form>
